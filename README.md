@@ -10,6 +10,7 @@
 - 折痕样条 `crease_samples`，字段为 `flag`（旗面）、`depth`（平均折深 mm）、`width`（折距 mm）、`lines`（平行线数）、`signed`（图样已核对）。模型约束位于 `backend/domain/crease_samples_model.py`，规则位于 `crease_samples_service.py`。
 - 旗面折态代表样 `fold_exemplars`，字段为 `sample`（目标样条）、`example`（代表样）、`group_size`（折态簇样本数量）、`token`（计算号）。模型约束位于 `backend/domain/fold_exemplars_model.py`，规则位于 `fold_exemplars_service.py`。
 - 礼具归档移交 `storage_slips`，字段为 `guide`（代表样凭据）、`flag`（旗面）、`action`（归档动作）、`locker`（保管柜）、`witness`（替班双签）。模型约束位于 `backend/domain/storage_slips_model.py`，规则位于 `storage_slips_service.py`。
+- 替班练折领用 `practice_loans`（主单）与 `practice_loan_items`（分簇配旗明细）。工作台按签认样条分簇，选中折态簇后每簇领一面在库旗；礼藏原件、仪典借出旗和无签认样条的旗跳过，一面旗在一单内只配一种折态。能凑齐时由匈牙利匹配挑样条到各簇代表样总距离最短的一组；两单并发撞旗时后到单在原簇里用余下的旗重配；凑不齐则按可配最多簇的方案报缺哪几簇，整单不占旗。同编号重试回放原单不新增领用单，旗面归还后才可再分。规则位于 `backend/domain/practice_loans_service.py`，匹配算子位于 `matching.py`。
 
 团队为模拟的6 人典礼保障科，负责典礼旗布的归库和替班保管。
 
@@ -54,8 +55,15 @@ Compose 运行 Nginx、Python FastAPI、独立 Redis 消费进程、SQL 数据�
 | 折痕样条 | `/crease_samples` /crease_samples/capture-crease，/crease_samples/verify-crease | `frontend/src/pages/crease_samples.js` |
 | 旗面折态代表样 | `/fold_exemplars` /fold_exemplars/find-exemplar，/fold_exemplars/save-exemplar | `frontend/src/pages/fold_exemplars.js` |
 | 礼具归档移交 | `/storage_slips` /storage_slips/handoff-flag | `frontend/src/pages/storage_slips.js` |
+| 替班练折领用 | `/practice_loans` /practice_loans/allocate，/practice_loans/return-flag | `frontend/src/pages/practice_loans.js` |
 
 SQL 实体与约束在 `backend/domain` 下维护。前端使用原生 ES modules。核心算子为 AffinityPropagation。在标准化空间用 AffinityPropagation 搜索代表样，查询归入欧氏距离最近的代表簇。
+
+练折领用的配旗是簇（行）与在库旗（列）之间的二分匹配，`backend/domain/matching.py` 用标准库实现矩形 Kuhn–Munkres（匈牙利）算法：旗面不足时以大代价哑列补齐，落到哑列的簇即缺簇，因此先保证配到最多簇、再使样条到代表样的总欧氏距离最短。后端测试零第三方依赖（缺失 SQLAlchemy/FastAPI/redis 时由 `tests/_sa_stub.py` 注入内存桩），在 `backend` 目录执行：
+
+```sh
+python3 -m unittest discover -s tests
+```
 
 旗面和读数为模拟记录。应用供文档移交使用，折痕样条无实际馆藏影像。
 
